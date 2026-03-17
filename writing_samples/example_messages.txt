@@ -1,0 +1,39 @@
+REPLACE THIS FILE with your own writing samples.
+
+Examples of what to put here:
+- Copy-paste texts/DMs you've sent to friends
+- Past journal entries
+- Emails you've written
+- Social media posts
+- Notes or voice-memo transcripts
+
+The more authentic examples you add, the better the avatar
+will match your actual voice, vocabulary, and tone.
+
+You can have multiple .txt files in this folder.
+Name them whatever makes sense: work_emails.txt, texts.txt, journal.txt, etc.
+
+─────────────────────────────────────────────────
+EXAMPLE of what good writing samples look like:
+─────────────────────────────────────────────────
+
+[Text to a friend]
+bro I literally forgot to eat today again lmao
+been so deep in this project I looked up and it was 9pm
+anyway what time are you free this weekend? been meaning to catch up
+
+[Reply to work email]
+Hey, thanks for flagging this.
+I had a look and honestly I think the approach needs a rethink before
+we go further — happy to jump on a call and walk through it.
+Let me know what works for you.
+
+[Journal-style note]
+I don't know why I keep agreeing to things I don't actually want to do.
+Said yes to three things this week that I knew I'd regret.
+Need to just... stop doing that. It's not being nice, it's just avoiding
+an uncomfortable 5 seconds of saying no.
+
+─────────────────────────────────────────────────
+Delete this example text and replace with your own.
+─────────────────────────────────────────────────
