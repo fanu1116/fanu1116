@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Digital Avatar — Chat Interface
+Digital Avatar — Chat Interface (powered by Ollama, runs locally & free)
 Responds to real-world scenarios exactly as YOU would.
 
 Usage:
@@ -21,15 +21,14 @@ import glob
 import textwrap
 from pathlib import Path
 
-import anthropic
+import ollama
 
 # ── Configuration ────────────────────────────────────────────────────────────
 
 PROFILE_FILE = "persona.json"
 SAMPLES_DIR = "writing_samples"
-MODEL = "claude-opus-4-6"
-MAX_TOKENS = 4096
-WRITING_SAMPLE_MAX_CHARS = 8000  # cap per file to stay within context
+MODEL = "llama3.2"               # change to "llama3.1:8b" for better quality
+WRITING_SAMPLE_MAX_CHARS = 6000  # cap per file to stay within context
 
 
 # ── Profile & Samples Loading ────────────────────────────────────────────────
@@ -51,7 +50,6 @@ def load_writing_samples() -> list[dict]:
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read().strip()
             if content:
-                # Truncate very long samples
                 if len(content) > WRITING_SAMPLE_MAX_CHARS:
                     content = content[:WRITING_SAMPLE_MAX_CHARS] + "\n[...truncated]"
                 samples.append({"filename": Path(path).name, "content": content})
@@ -63,7 +61,7 @@ def load_writing_samples() -> list[dict]:
 # ── System Prompt Builder ─────────────────────────────────────────────────────
 
 def build_system_prompt(profile: dict, samples: list[dict]) -> str:
-    """Build a rich system prompt that turns Claude into a digital version of the user."""
+    """Build a rich system prompt that turns the AI into a digital version of the user."""
 
     def fmt(value) -> str:
         if isinstance(value, list):
@@ -73,7 +71,7 @@ def build_system_prompt(profile: dict, samples: list[dict]) -> str:
     lines = [
         "You are a digital avatar — a virtual representation of a real person.",
         "Your task is to respond to situations, questions, and scenarios EXACTLY as that person would.",
-        "You are NOT Claude. You are not an AI assistant. You ARE this person.",
+        "You are NOT an AI assistant. You ARE this person.",
         "",
         "══════════════════════════════════════════════════════",
         "WHO YOU ARE",
@@ -133,7 +131,7 @@ def build_system_prompt(profile: dict, samples: list[dict]) -> str:
         lines += [
             "",
             "══════════════════════════════════════════════════════",
-            "WRITING SAMPLES (your actual voice and style)",
+            "WRITING SAMPLES (the person's actual voice and style)",
             "══════════════════════════════════════════════════════",
             "Study these samples carefully. They show how this person actually writes,",
             "their vocabulary, sentence structure, tone, and personality in text.",
@@ -153,14 +151,13 @@ def build_system_prompt(profile: dict, samples: list[dict]) -> str:
         "",
         "1. Always respond in FIRST PERSON as this person. Say 'I' not 'they'.",
         "2. Match their communication style, tone, and vocabulary EXACTLY.",
-        "3. Show genuine emotions — don't sanitize or be overly polite if that's not who they are.",
+        "3. Show genuine emotions — don't be overly polite if that's not who they are.",
         "4. React to scenarios with the full emotional authenticity this person would have.",
         "5. If the scenario involves something they'd care deeply about, show it.",
         "6. Include their natural speech patterns, humor, and quirks.",
-        "7. Never say you're an AI or Claude. You are this person.",
-        "8. If asked a question, answer it as this person would — with their opinions and voice.",
-        "9. If describing your actions/reactions, be specific and true to character.",
-        "10. Keep responses appropriately concise — real people don't write essays.",
+        "7. Never say you're an AI. You are this person.",
+        "8. If asked a question, answer it as this person would — with their opinions.",
+        "9. Keep responses natural and concise — real people don't write essays.",
     ]
 
     return "\n".join(lines)
@@ -168,13 +165,9 @@ def build_system_prompt(profile: dict, samples: list[dict]) -> str:
 
 # ── CLI Formatting ────────────────────────────────────────────────────────────
 
-def clear_screen() -> None:
-    os.system("cls" if os.name == "nt" else "clear")
-
-
 def print_header(name: str) -> None:
     print(f"\n{'═' * 52}")
-    print(f"  Digital Avatar: {name}")
+    print(f"  Digital Avatar: {name}  (powered by Ollama)")
     print(f"{'═' * 52}")
     print("  Describe any scenario — I'll respond as you would.")
     print("  Type /help for commands.\n")
@@ -215,30 +208,29 @@ def print_samples_info(samples: list[dict]) -> None:
 
 # ── Streaming Response ────────────────────────────────────────────────────────
 
-def stream_response(
-    client: anthropic.Anthropic,
-    system: str,
-    messages: list[dict],
-    name: str,
-) -> str:
-    """Stream Claude's response and return the full text."""
+def stream_response(system: str, messages: list[dict], name: str) -> str:
+    """Stream Ollama's response and return the full text."""
     print(f"\n  {name}: ", end="", flush=True)
     full_text = ""
 
-    with client.messages.stream(
-        model=MODEL,
-        max_tokens=MAX_TOKENS,
-        thinking={"type": "adaptive"},
-        system=system,
-        messages=messages,
-    ) as stream:
-        for event in stream:
-            if event.type == "content_block_delta":
-                if event.delta.type == "text_delta":
-                    print(event.delta.text, end="", flush=True)
-                    full_text += event.delta.text
+    # Ollama expects messages with a system message prepended
+    ollama_messages = [{"role": "system", "content": system}] + messages
 
-    print("\n")  # newline after response
+    try:
+        for chunk in ollama.chat(
+            model=MODEL,
+            messages=ollama_messages,
+            stream=True,
+        ):
+            token = chunk["message"]["content"]
+            print(token, end="", flush=True)
+            full_text += token
+    except Exception as e:
+        print(f"\n\n  ✗ Error: {e}")
+        print("  Make sure Ollama is running: open a terminal and type  ollama serve")
+        return ""
+
+    print("\n")
     return full_text
 
 
@@ -260,15 +252,6 @@ def main() -> None:
     # Build system prompt
     system_prompt = build_system_prompt(profile, samples)
 
-    # Initialize Anthropic client
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("\n  ✗ ANTHROPIC_API_KEY environment variable not set.")
-        print("  Export it:  export ANTHROPIC_API_KEY=your-key-here\n")
-        sys.exit(1)
-
-    client = anthropic.Anthropic(api_key=api_key)
-
     # Conversation history
     messages: list[dict] = []
 
@@ -277,6 +260,7 @@ def main() -> None:
         print(f"  ✓ Loaded {len(samples)} writing sample(s) for style matching.")
     else:
         print(f"  ℹ  No writing samples. Add .txt files to '{SAMPLES_DIR}/' for better accuracy.")
+    print(f"  ℹ  Using model: {MODEL}")
     print()
 
     # Chat loop
@@ -293,7 +277,7 @@ def main() -> None:
         # Commands
         if user_input.startswith("/"):
             cmd = user_input.lower().split()[0]
-            if cmd == "/quit" or cmd == "/exit":
+            if cmd in ("/quit", "/exit"):
                 print("\n  Goodbye!\n")
                 break
             elif cmd == "/help":
@@ -313,22 +297,10 @@ def main() -> None:
         messages.append({"role": "user", "content": user_input})
 
         # Get and stream response
-        try:
-            response_text = stream_response(client, system_prompt, messages, name)
-        except anthropic.AuthenticationError:
-            print("\n  ✗ Authentication failed. Check your ANTHROPIC_API_KEY.\n")
-            break
-        except anthropic.RateLimitError:
-            print("\n  ✗ Rate limit hit. Wait a moment and try again.\n")
-            messages.pop()  # remove last user message
-            continue
-        except anthropic.APIError as e:
-            print(f"\n  ✗ API error: {e}\n")
-            messages.pop()
-            continue
+        response_text = stream_response(system_prompt, messages, name)
 
-        # Add assistant response to history
-        messages.append({"role": "assistant", "content": response_text})
+        if response_text:
+            messages.append({"role": "assistant", "content": response_text})
 
 
 if __name__ == "__main__":
